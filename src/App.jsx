@@ -1410,11 +1410,15 @@ const ClientJoinView = ({ initClient, urlHostId, setView }) => {
 
       <div className="mb-4 shrink-0">
         <p className="font-bold mb-2 text-[var(--text)] opacity-80 text-sm ruby-text">ルーム<R c="番" r="ばん" /><R c="号" r="ごう" />（<R c="数" r="すう" /><R c="字" r="じ" />{ROOM_ID_LEN}けた）</p>
+        {/* 「れい」の文字（placeholder）は、Tailwind の既定の灰色 #9ca3af だと明るいテーマの地で 2.2〜2.5 しかなく読めない。
+            テーマの文字色を 70% にして、全テーマで大きな文字の基準 3:1 を超える（いちばん低い matcha で 3.87）。
+            ここの 2 つは 20px 以上の太字なので 3:1 でよい。ふつうの大きさの文字に使うなら 80% にすること。
+            入れた文字（100%）より薄いので、まだ何も入っていないことは見て分かる */}
         <input
           type="text"
           inputMode="numeric"
           maxLength={ROOM_ID_LEN}
-          className="w-full border-[3px] border-[var(--text)] rounded-xl p-4 font-black text-2xl tracking-wider text-center outline-none focus:border-[var(--secondary)] bg-[var(--bg)] tabular-nums"
+          className="w-full border-[3px] border-[var(--text)] rounded-xl p-4 font-black text-2xl tracking-wider text-center outline-none focus:border-[var(--secondary)] bg-[var(--bg)] tabular-nums placeholder:text-[var(--text)] placeholder:opacity-70"
           placeholder="1234567890"
           value={roomId}
           onChange={(e) => setRoomId(e.target.value.replace(/[^0-9]/g, '').slice(0, ROOM_ID_LEN))}
@@ -1427,7 +1431,7 @@ const ClientJoinView = ({ initClient, urlHostId, setView }) => {
         <input
           type="text"
           maxLength={NAME_MAX}
-          className="w-full border-[3px] border-[var(--text)] rounded-xl p-4 font-black text-xl text-center outline-none focus:border-[var(--secondary)] bg-[var(--bg)]"
+          className="w-full border-[3px] border-[var(--text)] rounded-xl p-4 font-black text-xl text-center outline-none focus:border-[var(--secondary)] bg-[var(--bg)] placeholder:text-[var(--text)] placeholder:opacity-70"
           placeholder="さくら / 5ばん"
           value={name}
           onChange={(e) => setName(sanitizeName(e.target.value))}
