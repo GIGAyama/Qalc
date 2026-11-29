@@ -5,11 +5,11 @@
  * どこを見たいかを明示して、毎回いちから入り直すほうが数字が信用できる。
  */
 import { chromium } from 'playwright';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { writeFileSync } from 'node:fs';
 
 import { CHROME } from './env.mjs';
+import { scan, TAP_MIN_PX } from './scan.mjs';
 const BASE = process.env.BASE || 'http://127.0.0.1:4180/';
-const INPAGE = readFileSync(new URL('./inpage.js', import.meta.url), 'utf8');
 const W = Number(process.env.W || 375);
 const H = Number(process.env.H || 667);
 
@@ -32,7 +32,6 @@ const ROUTES = [
 
 const browser = await chromium.launch({ executablePath: CHROME });
 const ctx = await browser.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: 2, locale: 'ja-JP' });
-await ctx.addInitScript(INPAGE);
 await ctx.addInitScript(() => {
   window.__cspViolations = [];
   document.addEventListener('securitypolicyviolation', (e) => {
@@ -67,20 +66,16 @@ for (const [name, steps] of ROUTES) {
     await page.waitForTimeout(2200); // アニメーションが終わりきるまで待つ
   }
   if (!ok) { console.log(`  — ${name}：たどりつけなかった（ボタンが見つからない）`); continue; }
-  const r = await page.evaluate(() => ({
-    contrast: window.__giga.contrast(),
-    tap: window.__giga.tapTargets(),
-    overflow: window.__giga.overflow(),
-    ruby: window.__giga.ruby(),
-    csp: window.__cspViolations.splice(0),
-  }));
+  const r = await scan(page);
+  const csp = await page.evaluate(() => window.__cspViolations.splice(0));
   reached.push(name);
   for (const b of r.contrast.bad) problems.contrast.push({ screen: name, ...b });
   for (const b of r.tap.bad) problems.tap.push({ screen: name, ...b });
   if (r.overflow.wide.length) problems.overflow.push({ screen: name, ...r.overflow });
-  for (const b of r.ruby) problems.ruby.push({ screen: name, ...b });
-  for (const c of r.csp) problems.csp.push({ screen: name, ...c });
-  console.log(`  [${name}] 文字${r.contrast.checked}件 不足${r.contrast.bad.length} / 押せるもの${r.tap.checked}件 44px未満${r.tap.bad.length} / 横スクロール${r.overflow.wide.length ? 'あり(' + r.overflow.scrollWidth + '>' + r.overflow.clientWidth + ')' : 'なし'} / rt${r.ruby.length}件`);
+  for (const b of r.ruby.bad) problems.ruby.push({ screen: name, ...b });
+  for (const c of csp) problems.csp.push({ screen: name, ...c });
+  console.log(`  [${name}] 文字${r.contrast.checked}件 不足${r.contrast.bad.length} / 押せるもの${r.tap.checked}件 ${TAP_MIN_PX}px未満${r.tap.bad.length} / 横スクロール${r.overflow.wide.length ? 'あり(' + r.overflow.scrollWidth + '>' + r.overflow.clientWidth + ')' : 'なし'} / rt${r.ruby.seen}件`
+    + (r.imageBackgrounds ? ` / 地が絵の文字${r.imageBackgrounds}件（判定外。画面写真で見る）` : ''));
 }
 
 const summary = {
@@ -89,9 +84,12 @@ const summary = {
   JSエラー: js.length,
   CSP違反: problems.csp.length,
   コントラスト不足: problems.contrast.length,
-  タップ44px未満: problems.tap.length,
+  [`タップ${TAP_MIN_PX}px未満`]: problems.tap.length,
   横スクロールの出た画面: problems.overflow.length,
-  ふりがなの最小比: problems.ruby.length ? Math.min(...problems.ruby.map((r) => r.ratio)) : null,
+  /* 比が足りないふりがな（コントラスト不足の内数）。以前はすべての rt の「最小比」を出していたが、
+     共通の scanPage は足りないものしか返さない。通っている rt の比まで出すには色を別に
+     測りなおすことになり、測り方が 2 つになる（古い測り方のずれが残ったのもそのせい）ので出さない */
+  ふりがなの基準未満: problems.ruby.length,
 };
 console.log('\n=== まとめ ===');
 console.log(JSON.stringify(summary, null, 2));
